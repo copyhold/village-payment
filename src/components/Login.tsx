@@ -31,8 +31,8 @@ export function Login({ onLoginSuccess }: LoginProps) {
       let options: PublicKeyCredentialRequestOptionsJSON & { error?: string; userId?: string };
       try {
         options = await optionsRes.json();
-      } catch (err) {
-        throw new Error('Ошибка разбора ответа сервера (login/start): сервер вернул невалидный JSON или пустой ответ.');
+      } catch {
+        throw new Error(`Server error during login start (HTTP ${optionsRes.status}). Please try again.`);
       }
       if (options.error) {
         throw new Error(options.error);
@@ -63,8 +63,8 @@ export function Login({ onLoginSuccess }: LoginProps) {
       let verification: { verified: boolean; error?: string };
       try {
         verification = await verificationRes.json();
-      } catch (err) {
-        throw new Error('Ошибка разбора ответа сервера (login/finish): сервер вернул невалидный JSON или пустой ответ.');
+      } catch {
+        throw new Error(`Server error during login finish (HTTP ${verificationRes.status}). Please try again.`);
       }
       if (verification.verified) {
         setMessage(`Welcome back, ${username}!`);

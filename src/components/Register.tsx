@@ -27,8 +27,8 @@ export function Register() {
       let options: PublicKeyCredentialCreationOptionsJSON & { error?: string; userId?: string };
       try {
         options = await optionsRes.json();
-      } catch (err) {
-        throw new Error('Ошибка разбора ответа сервера (register/start): сервер вернул невалидный JSON или пустой ответ.');
+      } catch {
+        throw new Error(`Server error during registration start (HTTP ${optionsRes.status}). Please try again.`);
       }
       if (options.error) {
         throw new Error(options.error);
@@ -59,8 +59,8 @@ export function Register() {
       let verification: { verified: boolean; error?: string };
       try {
         verification = await verificationRes.json();
-      } catch (err) {
-        throw new Error('Ошибка разбора ответа сервера (register/finish): сервер вернул невалидный JSON или пустой ответ.');
+      } catch {
+        throw new Error(`Server error during registration finish (HTTP ${verificationRes.status}). Please try again.`);
       }
       if (verification.verified) {
         setMessage(`Success! Registered ${username}. You can now log in.`);
@@ -95,7 +95,11 @@ export function Register() {
           Register with Passkey
         </button>
       </form>
-      {message && <p className="mt-4 text-sm text-red-600">{message}</p>}
+      {message && (
+        <p className={`mt-4 text-sm ${message.startsWith('Success!') ? 'text-green-600' : 'text-red-600'}`}>
+          {message}
+        </p>
+      )}
     </div>
   );
 }

@@ -10,8 +10,7 @@ export interface Env {
   DB: D1Database;
 }
 
-// Используем типы из @cloudflare/workers-types для D1 (D1Database/D1PreparedStatement),
-// чтобы были доступны методы вроде .all<T>() и корректные результаты.
+// Use types from @cloudflare/workers-types for D1 (D1Database/D1PreparedStatement)
 
 export interface PushSubscription {
   endpoint: string;
