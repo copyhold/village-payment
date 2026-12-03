@@ -89,7 +89,7 @@ export function InviteAccept({ token, onSuccess, onError }: InviteAcceptProps) {
         throw new Error(finishData.error || 'Failed to complete registration')
       }
 
-      login(finishData.user, finishData.token)
+      login(finishData.user)
       onSuccess()
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Registration failed'

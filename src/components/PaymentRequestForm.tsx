@@ -8,11 +8,6 @@ interface PaymentRequest {
   description: string
 }
 
-interface FamilyInfo {
-  surname: string
-  limit: number
-}
-
 export function PaymentRequestForm() {
   const { user } = useAuth()
   const [formData, setFormData] = useState<PaymentRequest>({
@@ -21,7 +16,6 @@ export function PaymentRequestForm() {
     amount: 0,
     description: ''
   })
-  const [familyInfo, setFamilyInfo] = useState<FamilyInfo | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -36,25 +30,20 @@ export function PaymentRequestForm() {
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
         body: JSON.stringify({
           family_number: formData.familyNumber,
-          vendor_id: user?.id
         })
       })
 
       if (response.ok) {
         const data = await response.json()
-        setFamilyInfo(data)
-        if (data.surname && !formData.surname) {
+        if (data.surname) {
           setFormData(prev => ({ ...prev, surname: data.surname }))
         }
-      } else if (response.status === 404) {
-        setFamilyInfo(null)
-        setMessage({ type: 'error', text: 'Family not found' })
       }
     } catch (error) {
-      console.error('Error fetching family info:', error)
-      setMessage({ type: 'error', text: 'Failed to fetch family information' })
+      console.error('Error fetching cached surname:', error)
     } finally {
       setIsLoading(false)
     }
@@ -91,7 +80,6 @@ export function PaymentRequestForm() {
           amount: 0,
           description: ''
         })
-        setFamilyInfo(null)
       } else {
         setMessage({ type: 'error', text: data.error || 'Failed to submit payment request' })
       }
@@ -140,7 +128,7 @@ export function PaymentRequestForm() {
 
       <div>
         <label htmlFor="amount" className="block text-sm font-medium text-gray-700 mb-2">
-          Amount *
+          Amount (₪) *
         </label>
         <input
           type="number"
@@ -153,11 +141,6 @@ export function PaymentRequestForm() {
           className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
           placeholder="0.00"
         />
-        {familyInfo && (
-          <div className="mt-1 text-sm text-gray-600">
-            Family limit: ${familyInfo.limit.toFixed(2)}
-          </div>
-        )}
       </div>
 
       <div>

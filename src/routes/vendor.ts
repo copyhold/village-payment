@@ -89,33 +89,20 @@ export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
     }
   });
 
-  // VENDOR OPERATIONS - Get family info and cached surname
+  // VENDOR OPERATIONS - Get cached surname for family number (never leak uncached surname or limit)
   app.post('/api/vendor/family-info', jwtMiddleware, async (c) => {
-    const { family_number, vendor_id } = await c.req.json();
+    const vendor = c.get('jwtPayload');
+    const { family_number } = await c.req.json();
 
     if (!family_number) {
       return c.json({ error: 'Family number is required' }, 400);
     }
 
-    const family = await c.env.DB.prepare(
-      'SELECT surname, default_limit FROM users WHERE family_number = ?1'
-    ).bind(family_number).first<{ surname: string; default_limit: number | null }>();
-
-    if (!family) {
-      return c.json({ error: 'Family not found' }, 404);
-    }
-
-    const vendorLimit = await c.env.DB.prepare(
-      'SELECT limit_amount FROM vendor_limits WHERE family_number = ?1 AND vendor_id = ?2'
-    ).bind(family_number, vendor_id).first<{ limit_amount: number | null }>();
-
     const cached = await c.env.DB.prepare(
       'SELECT surname FROM vendor_surname_cache WHERE vendor_id = ?1 AND family_number = ?2'
-    ).bind(vendor_id, family_number).first();
+    ).bind(vendor.sub, family_number).first<{ surname: string }>();
 
-    const applicableLimit = Number(vendorLimit?.limit_amount ?? family.default_limit ?? 50.0);
-
-    return c.json({ surname: (cached as any)?.surname || family.surname, limit: applicableLimit });
+    return c.json({ surname: cached?.surname || null });
   });
 
   // VENDOR OPERATIONS - Get cached surname for family number

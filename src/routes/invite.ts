@@ -182,11 +182,12 @@ export function registerInviteRoutes(app: Hono<{ Bindings: Env }>) {
         iat: Math.floor(Date.now() / 1000),
       }, c.env.JWT_SECRET);
 
-      return c.json({
+      const res = c.json({
         success: true,
         user: { id: (user as any).id, username: (user as any).username, family_number: (link as any).family_number, surname: (link as any).surname },
-        token: jwt,
       });
+      res.headers.set('Set-Cookie', `jwt=${jwt}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${60 * 60 * 24 * 7}`);
+      return res;
     } catch (error) {
       console.error('Invite finish error:', error);
       return c.json({ error: 'Failed to complete invite registration', details: error instanceof Error ? error.message : 'Unknown error' }, 500);

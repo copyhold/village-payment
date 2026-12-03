@@ -2,16 +2,16 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../auth-context'
 
 interface Transaction {
-  id: string
+  id: number
   time: string
-  familyNumber: string
+  family_number: string
   surname: string
   amount: number
-  status: 'pending' | 'approved' | 'declined' | 'auto_approved'
+  status: 'pending' | 'approved' | 'declined' | 'timeout' | 'auto_approved'
   description?: string
 }
 
-type SortField = 'time' | 'familyNumber'
+type SortField = 'time' | 'family_number'
 type SortDirection = 'asc' | 'desc'
 
 export function TransactionHistory() {
@@ -61,8 +61,8 @@ export function TransactionHistory() {
       aValue = new Date(a.time).getTime()
       bValue = new Date(b.time).getTime()
     } else {
-      aValue = a.familyNumber
-      bValue = b.familyNumber
+      aValue = a.family_number || ''
+      bValue = b.family_number || ''
     }
 
     if (sortDirection === 'asc') {
@@ -96,7 +96,7 @@ export function TransactionHistory() {
   }
 
   const formatAmount = (amount: number) => {
-    return `$${amount.toFixed(2)}`
+    return `₪${Number(amount).toFixed(2)}`
   }
 
   return (
@@ -136,11 +136,11 @@ export function TransactionHistory() {
                 </th>
                 <th 
                   className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-                  onClick={() => handleSort('familyNumber')}
+                  onClick={() => handleSort('family_number')}
                 >
                   <div className="flex items-center space-x-1">
                     <span>Number</span>
-                    {sortField === 'familyNumber' && (
+                    {sortField === 'family_number' && (
                       <span className="text-gray-400">
                         {sortDirection === 'asc' ? '↑' : '↓'}
                       </span>
@@ -165,7 +165,7 @@ export function TransactionHistory() {
                     {formatTime(transaction.time)}
                   </td>
                   <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {transaction.familyNumber}
+                    {transaction.family_number}
                   </td>
                   <td className="px-3 py-4 whitespace-nowrap text-sm text-gray-900">
                     {transaction.surname}

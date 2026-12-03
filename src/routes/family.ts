@@ -12,12 +12,18 @@ export function registerFamilyRoutes(app: Hono<{ Bindings: Env }>) {
       return c.json({ error: 'Family number and surname are required' }, 400);
     }
 
-    const existingUser = await c.env.DB.prepare(
-      'SELECT id FROM users WHERE family_number = ?1 AND id != ?2'
-    ).bind(family_number, user.sub).first();
+    const currentUser = await c.env.DB.prepare(
+      'SELECT family_number FROM users WHERE id = ?1'
+    ).bind(user.sub).first<{ family_number: string | null }>();
 
-    if (existingUser) {
-      return c.json({ error: 'Family number already taken by another user' }, 409);
+    if (currentUser?.family_number !== family_number) {
+      const existingUser = await c.env.DB.prepare(
+        'SELECT id FROM users WHERE family_number = ?1 AND id != ?2'
+      ).bind(family_number, user.sub).first();
+
+      if (existingUser) {
+        return c.json({ error: 'Family number already taken by another family. Use an invite link to join.' }, 409);
+      }
     }
 
     await c.env.DB.prepare(
