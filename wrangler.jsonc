@@ -11,6 +11,9 @@
   "observability": {
     "enabled": true
   },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
   "vars": {
     "RP_NAME": "Village Payment Auth",
     "NTFY_BASE_URL": "https://ntfy.sh"

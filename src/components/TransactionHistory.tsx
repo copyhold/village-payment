@@ -14,7 +14,11 @@ interface Transaction {
 type SortField = 'time' | 'family_number'
 type SortDirection = 'asc' | 'desc'
 
-export function TransactionHistory() {
+interface TransactionHistoryProps {
+  refreshKey?: number
+}
+
+export function TransactionHistory({ refreshKey = 0 }: TransactionHistoryProps) {
   const { user } = useAuth()
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -42,7 +46,7 @@ export function TransactionHistory() {
 
   useEffect(() => {
     fetchTransactions()
-  }, [user])
+  }, [user, refreshKey])
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {

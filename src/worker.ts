@@ -6,6 +6,7 @@ import { registerFamilyRoutes } from './routes/family';
 import { registerVendorRoutes } from './routes/vendor';
 import { registerInviteRoutes } from './routes/invite';
 import { registerNotificationRoutes } from './routes/notifications';
+import { expireTimedOutTransactions } from './services/transactions';
 
 // Define the environment bindings via imported type
 
@@ -67,4 +68,23 @@ registerVendorRoutes(app);
 registerInviteRoutes(app);
 registerNotificationRoutes(app);
 
-export default app;
+export default {
+  fetch: app.fetch,
+
+  async queue(batch: MessageBatch<{ transactionId?: number }>, env: Env): Promise<void> {
+    for (const message of batch.messages) {
+      const txId = message.body?.transactionId;
+      try {
+        await expireTimedOutTransactions(env, txId);
+        message.ack();
+      } catch (err) {
+        console.error('Error processing auto-approval queue message:', err);
+        message.retry();
+      }
+    }
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+    await expireTimedOutTransactions(env);
+  },
+};

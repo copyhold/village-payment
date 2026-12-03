@@ -1,9 +1,15 @@
+import { useState } from 'react'
 import { useAuth } from '../auth-context'
 import { PaymentRequestForm } from '../components/PaymentRequestForm'
 import { TransactionHistory } from '../components/TransactionHistory'
 
 export function SellPage() {
   const { user } = useAuth()
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  const handleTransactionUpdated = () => {
+    setRefreshKey((k) => k + 1)
+  }
 
   if (!user) {
     return (
@@ -38,15 +44,15 @@ export function SellPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <div className="bg-white rounded-lg shadow-md p-6">
             <h2 className="text-2xl font-semibold text-gray-900 mb-6">Payment Request</h2>
-            <PaymentRequestForm />
+            <PaymentRequestForm onTransactionUpdated={handleTransactionUpdated} />
           </div>
 
           <div className="bg-white rounded-lg shadow-md p-6">
             <h2 className="text-2xl font-semibold text-gray-900 mb-6">Recent Transactions</h2>
-            <TransactionHistory />
+            <TransactionHistory refreshKey={refreshKey} />
           </div>
         </div>
       </div>
     </div>
   )
-} 
+}

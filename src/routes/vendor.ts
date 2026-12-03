@@ -3,6 +3,10 @@ import type { Env } from '../env';
 import { jwtMiddleware } from '../middleware/jwt';
 import { getOrigin } from '../worker';
 import { sendApprovalNotification } from '../services/ntfy';
+import {
+  AUTO_APPROVAL_TIMEOUT_SECONDS,
+  expireTimedOutTransactions,
+} from '../services/transactions';
 
 export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
 
@@ -63,6 +67,24 @@ export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
         requires_approval: false,
       });
     } else {
+      await c.env.DB.prepare(
+        `UPDATE transactions
+         SET approval_requested_at = CURRENT_TIMESTAMP,
+             approval_timeout_at = datetime('now', '+5 minutes')
+         WHERE id = ?1`
+      ).bind(transactionId).run();
+
+      if (c.env.AUTO_APPROVAL_QUEUE) {
+        try {
+          await c.env.AUTO_APPROVAL_QUEUE.send(
+            { transactionId },
+            { delaySeconds: AUTO_APPROVAL_TIMEOUT_SECONDS }
+          );
+        } catch (queueErr) {
+          console.error('Failed to enqueue auto-approval timer:', queueErr);
+        }
+      }
+
       let notificationSent = false;
       try {
         notificationSent = await sendApprovalNotification(c.env, getOrigin(c), {
@@ -79,11 +101,11 @@ export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
       return c.json({
         success: true,
         transaction_id: transactionId,
-        message: notificationSent 
-          ? 'Payment request submitted, awaiting approval' 
-          : 'Payment request submitted, awaiting approval (no active notifications)',
+        message: notificationSent
+          ? 'Payment request submitted, awaiting parent approval'
+          : 'Payment request submitted, awaiting parent approval (ntfy delivery failed)',
         requires_approval: true,
-        approval_timeout: 300,
+        approval_timeout: AUTO_APPROVAL_TIMEOUT_SECONDS,
         notification_sent: notificationSent,
       });
     }
@@ -117,14 +139,44 @@ export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
     return c.json({ surname: (cached as any)?.surname || null });
   });
 
+  // VENDOR OPERATIONS - Check transaction status (resolves timeout lazily if elapsed)
+  app.get('/api/vendor/transaction-status/:id', jwtMiddleware, async (c) => {
+    const vendor = c.get('jwtPayload');
+    const txId = Number(c.req.param('id'));
+
+    if (!Number.isInteger(txId) || txId <= 0) {
+      return c.json({ error: 'Invalid transaction ID' }, 400);
+    }
+
+    await expireTimedOutTransactions(c.env, txId);
+
+    const tx = await c.env.DB.prepare(
+      `SELECT id, family_number, amount, description, status,
+              created_at, approved_at, declined_at, timeout_occurred,
+              approval_timeout_at, decline_reason
+       FROM transactions
+       WHERE id = ?1 AND vendor_id = ?2`
+    )
+      .bind(txId, vendor.sub)
+      .first();
+
+    if (!tx) {
+      return c.json({ error: 'Transaction not found' }, 404);
+    }
+
+    return c.json({ transaction: tx });
+  });
+
   // VENDOR OPERATIONS - Get transaction history
   app.get('/api/vendor/history', jwtMiddleware, async (c) => {
     const vendor = c.get('jwtPayload');
     const vendorId = c.req.query('vendorId');
 
-    if (vendorId !== vendor.sub) {
+    if (vendorId && vendorId !== vendor.sub) {
       return c.json({ error: 'Unauthorized' }, 403);
     }
+
+    await expireTimedOutTransactions(c.env);
 
     // First, get a single surname for each family_number to avoid duplicates
     const transactions = await c.env.DB.prepare(`
