@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import type { MessageBatch, ScheduledController } from '@cloudflare/workers-types';
 import type { Env } from './env';
 import { registerAuthRoutes } from './routes/auth';
 import { registerFamilyRoutes } from './routes/family';
