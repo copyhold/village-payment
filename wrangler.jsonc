@@ -13,6 +13,7 @@
   },
   "vars": {
     "RP_NAME": "Village Payment Auth",
+    "NTFY_BASE_URL": "https://ntfy.sh"
   },
   "d1_databases": [
     {
@@ -21,16 +22,11 @@
       "database_id": "d3c3d241-54ad-4a81-bf15-6556fe27c3ac"
     }
   ],
-  "services": [
-    {
-      "binding": "PUSH_SERVICE",
-      "service": "vpcs-push-worker",
-    }
-  ],
   "env": {
     "production": {
       "vars": {
         "RP_NAME": "Village Payment Auth",
+        "NTFY_BASE_URL": "https://ntfy.sh"
       },
       "queues": {
         "producers": [

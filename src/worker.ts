@@ -5,7 +5,7 @@ import { registerAuthRoutes } from './routes/auth';
 import { registerFamilyRoutes } from './routes/family';
 import { registerVendorRoutes } from './routes/vendor';
 import { registerInviteRoutes } from './routes/invite';
-import { registerPushRoutes } from './routes/push';
+import { registerNotificationRoutes } from './routes/notifications';
 
 // Define the environment bindings via imported type
 
@@ -65,6 +65,6 @@ registerAuthRoutes(app);
 registerFamilyRoutes(app);
 registerVendorRoutes(app);
 registerInviteRoutes(app);
-registerPushRoutes(app);
+registerNotificationRoutes(app);
 
 export default app;

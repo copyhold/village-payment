@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../auth-context'
 import { InviteLink } from './InviteLink'
-import { PushNotificationSettings } from './PushNotificationSettings'
+import { NtfyNotificationSettings } from './NtfyNotificationSettings'
 
 interface FamilySettings {
   family_number: string | null
@@ -242,9 +242,9 @@ export function UserProfile() {
           </div>
         </div>
 
-        {/* Push Notifications */}
+        {/* ntfy Approval Notifications */}
         <div className="mt-8">
-          <PushNotificationSettings />
+          <NtfyNotificationSettings />
         </div>
 
         {/* Current Settings */}

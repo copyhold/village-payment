@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import type { Env } from '../env';
 import { jwtMiddleware } from '../middleware/jwt';
+import { getOrigin } from '../worker';
+import { sendApprovalNotification } from '../services/ntfy';
 
 export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
 
@@ -63,15 +65,15 @@ export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
     } else {
       let notificationSent = false;
       try {
-        notificationSent = await c.env.PUSH_SERVICE.sendTransactionApproval(
+        notificationSent = await sendApprovalNotification(c.env, getOrigin(c), {
           transactionId,
-          family_number,
-          vendorInfo?.username || 'Unknown Vendor',
+          familyNumber: family_number,
+          vendorName: vendorInfo?.username || 'Unknown Vendor',
           amount,
-          description
-        );
+          description,
+        });
       } catch (error) {
-        console.error('Failed to send push notification:', error);
+        console.error('Failed to send ntfy notification:', error);
       }
 
       return c.json({
