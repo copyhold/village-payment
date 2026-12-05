@@ -311,44 +311,50 @@ export function FamilyDashboardPage() {
         </div>
 
         {isAdmin && (
-          <form onSubmit={handleSaveVendorLimit} className="flex flex-wrap gap-3 items-end">
-            <div className="flex-1 min-w-[200px]">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Vendor</label>
-              <select
-                value={selectedVendorId}
-                onChange={(e) => setSelectedVendorId(e.target.value)}
-                required
-                className="w-full px-3 py-2 border border-gray-300 rounded-md"
+          vendors.length === 0 ? (
+            <p className="text-sm text-gray-500">
+              Vendors will appear here once your family makes a purchase from them.
+            </p>
+          ) : (
+            <form onSubmit={handleSaveVendorLimit} className="flex flex-wrap gap-3 items-end">
+              <div className="flex-1 min-w-[200px]">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Vendor</label>
+                <select
+                  value={selectedVendorId}
+                  onChange={(e) => setSelectedVendorId(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                >
+                  <option value="">Select a vendor...</option>
+                  {vendors.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.username}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="w-40">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Limit (₪)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={limitAmount}
+                  onChange={(e) => setLimitAmount(e.target.value)}
+                  placeholder="20.00"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingLimit}
+                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-sm font-medium rounded-md"
               >
-                <option value="">Select a vendor...</option>
-                {vendors.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.username}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="w-40">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Limit (₪)</label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                required
-                value={limitAmount}
-                onChange={(e) => setLimitAmount(e.target.value)}
-                placeholder="20.00"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={savingLimit}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-sm font-medium rounded-md"
-            >
-              {savingLimit ? 'Saving...' : 'Save Limit'}
-            </button>
-          </form>
+                {savingLimit ? 'Saving...' : 'Save Limit'}
+              </button>
+            </form>
+          )
         )}
 
         {vendorLimits.length === 0 ? (

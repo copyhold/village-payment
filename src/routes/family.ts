@@ -301,8 +301,17 @@ export function registerFamilyRoutes(app: Hono<{ Bindings: Env }>) {
       .all();
 
     const { results: vendors } = await c.env.DB.prepare(
-      `SELECT id, username FROM users ORDER BY username ASC`
-    ).all();
+      `SELECT DISTINCT u.id, u.username
+       FROM users u
+       WHERE u.id IN (
+         SELECT DISTINCT vendor_id FROM transactions WHERE family_number = ?1
+         UNION
+         SELECT DISTINCT vendor_id FROM vendor_limits WHERE family_number = ?1
+       )
+       ORDER BY u.username ASC`
+    )
+      .bind(familyNumber)
+      .all();
 
     return c.json({
       family_number: familyNumber,
@@ -329,6 +338,19 @@ export function registerFamilyRoutes(app: Hono<{ Bindings: Env }>) {
     const { vendor_id, limit_amount } = await c.req.json();
     if (!vendor_id || typeof limit_amount !== 'number' || limit_amount < 0) {
       return c.json({ error: 'Valid vendor_id and non-negative limit_amount are required' }, 400);
+    }
+
+    const knownVendor = await c.env.DB.prepare(
+      `SELECT 1 FROM transactions WHERE family_number = ?1 AND vendor_id = ?2
+       UNION
+       SELECT 1 FROM vendor_limits WHERE family_number = ?1 AND vendor_id = ?2
+       LIMIT 1`
+    )
+      .bind(familyNumber, vendor_id)
+      .first();
+
+    if (!knownVendor) {
+      return c.json({ error: 'You can only set limits for vendors your family has purchased from' }, 403);
     }
 
     const existing = await c.env.DB.prepare(
