@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 
 interface DeviceRecord {
   id: number;
@@ -124,29 +125,36 @@ export function DeviceManagement() {
       )}
 
       {linkUrl && (
-        <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-lg space-y-2">
-          <div className="text-sm font-medium text-indigo-900">
-            One-time device link (expires at{' '}
-            {expiresAt ? new Date(expiresAt * 1000).toLocaleTimeString() : 'in 10 min'}):
-          </div>
-          <p className="text-xs text-indigo-700">
-            Send this link to your other device and open it in the browser to register a passkey and
-            sign in automatically.
-          </p>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              readOnly
-              value={linkUrl}
-              className="flex-1 px-3 py-2 bg-white border border-indigo-300 rounded-md font-mono text-xs text-gray-800"
-            />
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-md"
-            >
-              {copied ? 'Copied!' : 'Copy'}
-            </button>
+        <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+          <div className="flex flex-col sm:flex-row items-center gap-5">
+            <div className="bg-white p-2 rounded-lg border border-indigo-200 shadow-sm shrink-0">
+              <QRCodeSVG value={linkUrl} size={168} level="M" includeMargin />
+            </div>
+            <div className="flex-1 w-full space-y-2">
+              <div className="text-sm font-medium text-indigo-900">
+                One-time device link (expires at{' '}
+                {expiresAt ? new Date(expiresAt * 1000).toLocaleTimeString() : 'in 10 min'}):
+              </div>
+              <p className="text-xs text-indigo-700">
+                Scan this QR code with your other phone&apos;s camera, or copy and open the link in
+                the browser to register a passkey and sign in automatically.
+              </p>
+              <div className="flex gap-2 pt-1">
+                <input
+                  type="text"
+                  readOnly
+                  value={linkUrl}
+                  className="flex-1 min-w-0 px-3 py-2 bg-white border border-indigo-300 rounded-md font-mono text-xs text-gray-800"
+                />
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-md shrink-0"
+                >
+                  {copied ? 'Copied!' : 'Copy'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
