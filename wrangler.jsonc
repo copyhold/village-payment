@@ -22,7 +22,7 @@
 	},
 	"vars": {
 		"RP_NAME": "Village Payment Auth",
-		"NTFY_BASE_URL": "https://ntfy.sh"
+		"NTFY_BASE_URL": "https://ntfy.novojilov.com"
 	},
   "d1_databases": [
     {
