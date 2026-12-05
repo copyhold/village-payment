@@ -3,12 +3,21 @@ import type { Env } from '../env';
 import { jwtMiddleware } from '../middleware/jwt';
 import { expireTimedOutTransactions } from '../services/transactions';
 
-async function getUserFamilyNumber(db: Env['DB'], userId: string): Promise<string | null> {
-  const row = await db
-    .prepare('SELECT family_number FROM users WHERE id = ?1')
+interface UserFamilyRow {
+  family_number: string | null;
+  surname: string | null;
+  default_limit: number | null;
+  is_admin: number;
+}
+
+async function getUserFamilyContext(
+  db: Env['DB'],
+  userId: string
+): Promise<UserFamilyRow | null> {
+  return db
+    .prepare('SELECT family_number, surname, default_limit, is_admin FROM users WHERE id = ?1')
     .bind(userId)
-    .first<{ family_number: string | null }>();
-  return row?.family_number || null;
+    .first<UserFamilyRow>();
 }
 
 export function registerFamilyRoutes(app: Hono<{ Bindings: Env }>) {
@@ -21,43 +30,55 @@ export function registerFamilyRoutes(app: Hono<{ Bindings: Env }>) {
       return c.json({ error: 'Family number and surname are required' }, 400);
     }
 
-    const currentUser = await c.env.DB.prepare(
-      'SELECT family_number FROM users WHERE id = ?1'
-    ).bind(user.sub).first<{ family_number: string | null }>();
+    const currentUser = await getUserFamilyContext(c.env.DB, user.sub);
+    let makeAdmin = Boolean(currentUser?.is_admin);
 
     if (currentUser?.family_number !== family_number) {
       const existingUser = await c.env.DB.prepare(
         'SELECT id FROM users WHERE family_number = ?1 AND id != ?2'
-      ).bind(family_number, user.sub).first();
+      )
+        .bind(family_number, user.sub)
+        .first();
 
       if (existingUser) {
-        return c.json({ error: 'Family number already taken by another family. Use an invite link to join.' }, 409);
+        return c.json(
+          { error: 'Family number already taken by another family. Use an invite link to join.' },
+          409
+        );
       }
+
+      // Founder of a brand-new family becomes admin automatically
+      makeAdmin = true;
     }
 
     await c.env.DB.prepare(
-      'UPDATE users SET family_number = ?1, surname = ?2, updated_at = CURRENT_TIMESTAMP WHERE id = ?3'
-    ).bind(family_number, surname, user.sub).run();
+      'UPDATE users SET family_number = ?1, surname = ?2, is_admin = ?3, updated_at = CURRENT_TIMESTAMP WHERE id = ?4'
+    )
+      .bind(family_number, surname, makeAdmin ? 1 : 0, user.sub)
+      .run();
 
-    return c.json({ message: 'Family settings updated successfully', family_number, surname });
+    return c.json({
+      message: 'Family settings updated successfully',
+      family_number,
+      surname,
+      is_admin: makeAdmin,
+    });
   });
 
   // FAMILY MANAGEMENT - Get family settings
   app.get('/api/family/settings', jwtMiddleware, async (c) => {
     const user = c.get('jwtPayload');
-
-    const userData = await c.env.DB.prepare(
-      'SELECT family_number, surname, default_limit FROM users WHERE id = ?1'
-    ).bind(user.sub).first();
+    const userData = await getUserFamilyContext(c.env.DB, user.sub);
 
     return c.json({
       family_number: userData?.family_number || null,
       surname: userData?.surname || null,
       default_limit: userData?.default_limit ?? 50.0,
+      is_admin: Boolean(userData?.is_admin),
     });
   });
 
-  // FAMILY MANAGEMENT - Update default spending limit
+  // FAMILY MANAGEMENT - Update default spending limit (admin only)
   app.put('/api/family/limits', jwtMiddleware, async (c) => {
     const user = c.get('jwtPayload');
     const { default_limit } = await c.req.json();
@@ -66,17 +87,118 @@ export function registerFamilyRoutes(app: Hono<{ Bindings: Env }>) {
       return c.json({ error: 'Default limit must be a non-negative number' }, 400);
     }
 
-    await c.env.DB.prepare(
-      'UPDATE users SET default_limit = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2'
-    ).bind(default_limit, user.sub).run();
+    const userData = await getUserFamilyContext(c.env.DB, user.sub);
+    if (userData?.family_number && !userData.is_admin) {
+      return c.json({ error: 'Only family admins can manage spending limits' }, 403);
+    }
+
+    if (userData?.family_number) {
+      await c.env.DB.prepare(
+        'UPDATE users SET default_limit = ?1, updated_at = CURRENT_TIMESTAMP WHERE family_number = ?2'
+      )
+        .bind(default_limit, userData.family_number)
+        .run();
+    } else {
+      await c.env.DB.prepare(
+        'UPDATE users SET default_limit = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2'
+      )
+        .bind(default_limit, user.sub)
+        .run();
+    }
 
     return c.json({ message: 'Spending limit updated successfully', default_limit });
+  });
+
+  // FAMILY MEMBERS - List all members in the user's family
+  app.get('/api/family/members', jwtMiddleware, async (c) => {
+    const user = c.get('jwtPayload');
+    const userData = await getUserFamilyContext(c.env.DB, user.sub);
+
+    if (!userData?.family_number) {
+      return c.json({
+        family_number: null,
+        currentUserId: user.sub,
+        currentUserIsAdmin: Boolean(userData?.is_admin),
+        members: [],
+      });
+    }
+
+    const { results } = await c.env.DB.prepare(
+      `SELECT id, username, is_admin, created_at
+       FROM users
+       WHERE family_number = ?1
+       ORDER BY is_admin DESC, username ASC`
+    )
+      .bind(userData.family_number)
+      .all();
+
+    const members = (results || []).map((row: any) => ({
+      id: row.id,
+      username: row.username,
+      is_admin: Boolean(row.is_admin),
+      created_at: row.created_at || null,
+    }));
+
+    return c.json({
+      family_number: userData.family_number,
+      currentUserId: user.sub,
+      currentUserIsAdmin: Boolean(userData.is_admin),
+      members,
+    });
+  });
+
+  // FAMILY MEMBERS - Grant or revoke admin permission (admin only)
+  app.put('/api/family/members/:memberId/admin', jwtMiddleware, async (c) => {
+    const user = c.get('jwtPayload');
+    const memberId = c.req.param('memberId');
+    const { is_admin } = await c.req.json();
+
+    if (typeof is_admin !== 'boolean') {
+      return c.json({ error: 'is_admin boolean is required' }, 400);
+    }
+
+    const caller = await getUserFamilyContext(c.env.DB, user.sub);
+    if (!caller?.family_number || !caller.is_admin) {
+      return c.json({ error: 'Only family admins can update member permissions' }, 403);
+    }
+
+    const target = await c.env.DB.prepare(
+      'SELECT id, family_number, is_admin FROM users WHERE id = ?1'
+    )
+      .bind(memberId)
+      .first<{ id: string; family_number: string | null; is_admin: number }>();
+
+    if (!target || target.family_number !== caller.family_number) {
+      return c.json({ error: 'Family member not found' }, 404);
+    }
+
+    // Prevent removing the last admin in the family
+    if (!is_admin && target.is_admin) {
+      const adminCount = await c.env.DB.prepare(
+        'SELECT COUNT(*) as count FROM users WHERE family_number = ?1 AND is_admin = 1'
+      )
+        .bind(caller.family_number)
+        .first<{ count: number }>();
+
+      if (!adminCount || adminCount.count <= 1) {
+        return c.json({ error: 'A family must have at least one admin' }, 400);
+      }
+    }
+
+    await c.env.DB.prepare(
+      'UPDATE users SET is_admin = ?1, updated_at = CURRENT_TIMESTAMP WHERE id = ?2'
+    )
+      .bind(is_admin ? 1 : 0, memberId)
+      .run();
+
+    return c.json({ success: true, member_id: memberId, is_admin });
   });
 
   // FAMILY DASHBOARD - Pending approval requests
   app.get('/api/family/pending', jwtMiddleware, async (c) => {
     const user = c.get('jwtPayload');
-    const familyNumber = await getUserFamilyNumber(c.env.DB, user.sub);
+    const userData = await getUserFamilyContext(c.env.DB, user.sub);
+    const familyNumber = userData?.family_number || null;
 
     if (!familyNumber) {
       return c.json({ family_number: null, pending: [] });
@@ -104,7 +226,8 @@ export function registerFamilyRoutes(app: Hono<{ Bindings: Env }>) {
   // FAMILY DASHBOARD - Transaction history and monthly summary
   app.get('/api/family/transactions', jwtMiddleware, async (c) => {
     const user = c.get('jwtPayload');
-    const familyNumber = await getUserFamilyNumber(c.env.DB, user.sub);
+    const userData = await getUserFamilyContext(c.env.DB, user.sub);
+    const familyNumber = userData?.family_number || null;
 
     if (!familyNumber) {
       return c.json({
@@ -154,10 +277,16 @@ export function registerFamilyRoutes(app: Hono<{ Bindings: Env }>) {
   // FAMILY DASHBOARD - Get vendor-specific limits & available vendors
   app.get('/api/family/vendor-limits', jwtMiddleware, async (c) => {
     const user = c.get('jwtPayload');
-    const familyNumber = await getUserFamilyNumber(c.env.DB, user.sub);
+    const userData = await getUserFamilyContext(c.env.DB, user.sub);
+    const familyNumber = userData?.family_number || null;
 
     if (!familyNumber) {
-      return c.json({ family_number: null, limits: [], vendors: [] });
+      return c.json({
+        family_number: null,
+        is_admin: Boolean(userData?.is_admin),
+        limits: [],
+        vendors: [],
+      });
     }
 
     const { results: limits } = await c.env.DB.prepare(
@@ -177,18 +306,24 @@ export function registerFamilyRoutes(app: Hono<{ Bindings: Env }>) {
 
     return c.json({
       family_number: familyNumber,
+      is_admin: Boolean(userData?.is_admin),
       limits: limits || [],
       vendors: vendors || [],
     });
   });
 
-  // FAMILY DASHBOARD - Upsert a vendor-specific limit
+  // FAMILY DASHBOARD - Upsert a vendor-specific limit (admin only)
   app.put('/api/family/vendor-limits', jwtMiddleware, async (c) => {
     const user = c.get('jwtPayload');
-    const familyNumber = await getUserFamilyNumber(c.env.DB, user.sub);
+    const userData = await getUserFamilyContext(c.env.DB, user.sub);
+    const familyNumber = userData?.family_number || null;
 
     if (!familyNumber) {
       return c.json({ error: 'Configure your family number first' }, 400);
+    }
+
+    if (!userData?.is_admin) {
+      return c.json({ error: 'Only family admins can manage spending limits' }, 403);
     }
 
     const { vendor_id, limit_amount } = await c.req.json();
@@ -219,13 +354,18 @@ export function registerFamilyRoutes(app: Hono<{ Bindings: Env }>) {
     return c.json({ success: true, vendor_id, limit_amount });
   });
 
-  // FAMILY DASHBOARD - Delete a vendor-specific limit
+  // FAMILY DASHBOARD - Delete a vendor-specific limit (admin only)
   app.delete('/api/family/vendor-limits/:vendorId', jwtMiddleware, async (c) => {
     const user = c.get('jwtPayload');
-    const familyNumber = await getUserFamilyNumber(c.env.DB, user.sub);
+    const userData = await getUserFamilyContext(c.env.DB, user.sub);
+    const familyNumber = userData?.family_number || null;
 
     if (!familyNumber) {
       return c.json({ error: 'Configure your family number first' }, 400);
+    }
+
+    if (!userData?.is_admin) {
+      return c.json({ error: 'Only family admins can manage spending limits' }, 403);
     }
 
     const vendorId = c.req.param('vendorId');

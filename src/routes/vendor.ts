@@ -26,7 +26,7 @@ export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
     ).bind(vendor.sub).first<{ username: string }>();
 
     const family = await c.env.DB.prepare(
-      'SELECT id, default_limit FROM users WHERE family_number = ?1 AND surname = ?2'
+      'SELECT id, default_limit FROM users WHERE family_number = ?1 AND surname = ?2 ORDER BY is_admin DESC LIMIT 1'
     ).bind(family_number, surname).first<{ id: number; default_limit: number | null }>();
 
     if (!family) {

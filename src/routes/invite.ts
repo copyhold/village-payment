@@ -128,7 +128,7 @@ export function registerInviteRoutes(app: Hono<{ Bindings: Env }>) {
 
     try {
       const link = await c.env.DB.prepare(`
-        SELECT otl.*, u.family_number, u.surname 
+        SELECT otl.*, u.family_number, u.surname, u.default_limit 
         FROM one_time_links otl
         JOIN users u ON otl.user_id = u.id
         WHERE otl.token = ?1 AND otl.used = 0 AND otl.purpose = 'family_invite' AND otl.expires_at > ?2
@@ -170,8 +170,8 @@ export function registerInviteRoutes(app: Hono<{ Bindings: Env }>) {
       ).run();
 
       await c.env.DB.prepare(
-        'UPDATE users SET current_challenge = NULL, family_number = ?1, surname = ?2 WHERE id = ?3'
-      ).bind((link as any).family_number, (link as any).surname, (user as any).id).run();
+        'UPDATE users SET current_challenge = NULL, family_number = ?1, surname = ?2, default_limit = ?3, is_admin = 0 WHERE id = ?4'
+      ).bind((link as any).family_number, (link as any).surname, (link as any).default_limit ?? 50.0, (user as any).id).run();
 
       await c.env.DB.prepare('UPDATE one_time_links SET used = 1 WHERE token = ?1').bind(token).run();
 

@@ -2,11 +2,13 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../auth-context'
 import { InviteLink } from './InviteLink'
 import { DeviceManagement } from './DeviceManagement'
+import { FamilyMembers } from './FamilyMembers'
 
 interface FamilySettings {
   family_number: string | null
   surname: string | null
   default_limit: number
+  is_admin: boolean
 }
 
 export function UserProfile() {
@@ -14,8 +16,10 @@ export function UserProfile() {
   const [settings, setSettings] = useState<FamilySettings>({
     family_number: null,
     surname: null,
-    default_limit: 50.00
+    default_limit: 50.00,
+    is_admin: false
   })
+  const [membersRefreshKey, setMembersRefreshKey] = useState(0)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
@@ -79,8 +83,10 @@ export function UserProfile() {
         setSettings(prev => ({
           ...prev,
           family_number: formData.family_number,
-          surname: formData.surname
+          surname: formData.surname,
+          is_admin: Boolean(data.is_admin ?? prev.is_admin)
         }))
+        setMembersRefreshKey(k => k + 1)
         setMessage({ type: 'success', text: 'Family settings updated successfully' })
       } else {
         setMessage({ type: 'error', text: data.error || 'Failed to update family settings' })
@@ -220,26 +226,39 @@ export function UserProfile() {
                   id="default_limit"
                   value={formData.default_limit}
                   onChange={(e) => setFormData(prev => ({ ...prev, default_limit: parseFloat(e.target.value) || 0 }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                  disabled={Boolean(settings.family_number && !settings.is_admin)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:bg-gray-100 disabled:text-gray-500"
                   placeholder="50.00"
                   min="0"
                   step="0.01"
                   required
                 />
                 <p className="text-sm text-gray-500 mt-1">
-                  This is the maximum amount that can be spent without requiring approval
+                  {settings.family_number && !settings.is_admin
+                    ? 'Only family admins can update spending limits.'
+                    : 'This is the maximum amount that can be spent without requiring approval'}
                 </p>
               </div>
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="w-full bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white font-medium py-2 px-4 rounded-md transition-colors"
-              >
-                {saving ? 'Saving...' : 'Update Spending Limit'}
-              </button>
+              {(!settings.family_number || settings.is_admin) && (
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="w-full bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white font-medium py-2 px-4 rounded-md transition-colors"
+                >
+                  {saving ? 'Saving...' : 'Update Spending Limit'}
+                </button>
+              )}
             </form>
           </div>
+        </div>
+
+        {/* Family Members */}
+        <div className="mt-8">
+          <FamilyMembers
+            refreshKey={membersRefreshKey}
+            onPermissionsChanged={fetchFamilySettings}
+          />
         </div>
 
         {/* Passkey Device Management */}
