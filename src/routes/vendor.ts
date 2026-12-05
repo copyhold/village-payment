@@ -1,6 +1,10 @@
 import { Hono } from 'hono';
 import type { Env } from '../env';
 import { jwtMiddleware } from '../middleware/jwt';
+import {
+  AUTO_APPROVAL_TIMEOUT_SECONDS,
+  expireTimedOutTransactions,
+} from '../services/transactions';
 
 export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
 
@@ -22,7 +26,7 @@ export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
     ).bind(vendor.sub).first<{ username: string }>();
 
     const family = await c.env.DB.prepare(
-      'SELECT id, default_limit FROM users WHERE family_number = ?1 AND surname = ?2'
+      'SELECT id, default_limit FROM users WHERE family_number = ?1 AND surname = ?2 ORDER BY is_admin DESC LIMIT 1'
     ).bind(family_number, surname).first<{ id: number; default_limit: number | null }>();
 
     if (!family) {
@@ -61,59 +65,48 @@ export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
         requires_approval: false,
       });
     } else {
-      let notificationSent = false;
-      try {
-        notificationSent = await c.env.PUSH_SERVICE.sendTransactionApproval(
-          transactionId,
-          family_number,
-          vendorInfo?.username || 'Unknown Vendor',
-          amount,
-          description
-        );
-      } catch (error) {
-        console.error('Failed to send push notification:', error);
+      await c.env.DB.prepare(
+        `UPDATE transactions
+         SET approval_requested_at = CURRENT_TIMESTAMP,
+             approval_timeout_at = datetime('now', '+5 minutes')
+         WHERE id = ?1`
+      ).bind(transactionId).run();
+
+      if (c.env.AUTO_APPROVAL_QUEUE) {
+        try {
+          await c.env.AUTO_APPROVAL_QUEUE.send(
+            { transactionId },
+            { delaySeconds: AUTO_APPROVAL_TIMEOUT_SECONDS }
+          );
+        } catch (queueErr) {
+          console.error('Failed to enqueue auto-approval timer:', queueErr);
+        }
       }
 
       return c.json({
         success: true,
         transaction_id: transactionId,
-        message: notificationSent 
-          ? 'Payment request submitted, awaiting approval' 
-          : 'Payment request submitted, awaiting approval (no active notifications)',
+        message: 'Payment request submitted, awaiting parent approval',
         requires_approval: true,
-        approval_timeout: 300,
-        notification_sent: notificationSent,
+        approval_timeout: AUTO_APPROVAL_TIMEOUT_SECONDS,
       });
     }
   });
 
-  // VENDOR OPERATIONS - Get family info and cached surname
+  // VENDOR OPERATIONS - Get cached surname for family number (never leak uncached surname or limit)
   app.post('/api/vendor/family-info', jwtMiddleware, async (c) => {
-    const { family_number, vendor_id } = await c.req.json();
+    const vendor = c.get('jwtPayload');
+    const { family_number } = await c.req.json();
 
     if (!family_number) {
       return c.json({ error: 'Family number is required' }, 400);
     }
 
-    const family = await c.env.DB.prepare(
-      'SELECT surname, default_limit FROM users WHERE family_number = ?1'
-    ).bind(family_number).first<{ surname: string; default_limit: number | null }>();
-
-    if (!family) {
-      return c.json({ error: 'Family not found' }, 404);
-    }
-
-    const vendorLimit = await c.env.DB.prepare(
-      'SELECT limit_amount FROM vendor_limits WHERE family_number = ?1 AND vendor_id = ?2'
-    ).bind(family_number, vendor_id).first<{ limit_amount: number | null }>();
-
     const cached = await c.env.DB.prepare(
       'SELECT surname FROM vendor_surname_cache WHERE vendor_id = ?1 AND family_number = ?2'
-    ).bind(vendor_id, family_number).first();
+    ).bind(vendor.sub, family_number).first<{ surname: string }>();
 
-    const applicableLimit = Number(vendorLimit?.limit_amount ?? family.default_limit ?? 50.0);
-
-    return c.json({ surname: (cached as any)?.surname || family.surname, limit: applicableLimit });
+    return c.json({ surname: cached?.surname || null });
   });
 
   // VENDOR OPERATIONS - Get cached surname for family number
@@ -128,14 +121,44 @@ export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
     return c.json({ surname: (cached as any)?.surname || null });
   });
 
+  // VENDOR OPERATIONS - Check transaction status (resolves timeout lazily if elapsed)
+  app.get('/api/vendor/transaction-status/:id', jwtMiddleware, async (c) => {
+    const vendor = c.get('jwtPayload');
+    const txId = Number(c.req.param('id'));
+
+    if (!Number.isInteger(txId) || txId <= 0) {
+      return c.json({ error: 'Invalid transaction ID' }, 400);
+    }
+
+    await expireTimedOutTransactions(c.env, txId);
+
+    const tx = await c.env.DB.prepare(
+      `SELECT id, family_number, amount, description, status,
+              created_at, approved_at, declined_at, timeout_occurred,
+              approval_timeout_at, decline_reason
+       FROM transactions
+       WHERE id = ?1 AND vendor_id = ?2`
+    )
+      .bind(txId, vendor.sub)
+      .first();
+
+    if (!tx) {
+      return c.json({ error: 'Transaction not found' }, 404);
+    }
+
+    return c.json({ transaction: tx });
+  });
+
   // VENDOR OPERATIONS - Get transaction history
   app.get('/api/vendor/history', jwtMiddleware, async (c) => {
     const vendor = c.get('jwtPayload');
     const vendorId = c.req.query('vendorId');
 
-    if (vendorId !== vendor.sub) {
+    if (vendorId && vendorId !== vendor.sub) {
       return c.json({ error: 'Unauthorized' }, 403);
     }
+
+    await expireTimedOutTransactions(c.env);
 
     // First, get a single surname for each family_number to avoid duplicates
     const transactions = await c.env.DB.prepare(`

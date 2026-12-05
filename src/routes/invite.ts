@@ -49,7 +49,7 @@ export function registerInviteRoutes(app: Hono<{ Bindings: Env }>) {
         SELECT otl.*, u.family_number, u.surname 
         FROM one_time_links otl
         JOIN users u ON otl.user_id = u.id
-        WHERE otl.token = ?1 AND otl.used = 0 AND otl.expires_at > ?2
+        WHERE otl.token = ?1 AND otl.used = 0 AND otl.purpose = 'family_invite' AND otl.expires_at > ?2
       `).bind(token, Math.floor(Date.now() / 1000)).first();
 
       if (!link) return c.json({ error: 'Invalid or expired invite link' }, 400);
@@ -73,7 +73,7 @@ export function registerInviteRoutes(app: Hono<{ Bindings: Env }>) {
         SELECT otl.*, u.family_number, u.surname 
         FROM one_time_links otl
         JOIN users u ON otl.user_id = u.id
-        WHERE otl.token = ?1 AND otl.used = 0 AND otl.expires_at > ?2
+        WHERE otl.token = ?1 AND otl.used = 0 AND otl.purpose = 'family_invite' AND otl.expires_at > ?2
       `).bind(token, Math.floor(Date.now() / 1000)).first();
 
       if (!link) {
@@ -128,10 +128,10 @@ export function registerInviteRoutes(app: Hono<{ Bindings: Env }>) {
 
     try {
       const link = await c.env.DB.prepare(`
-        SELECT otl.*, u.family_number, u.surname 
+        SELECT otl.*, u.family_number, u.surname, u.default_limit 
         FROM one_time_links otl
         JOIN users u ON otl.user_id = u.id
-        WHERE otl.token = ?1 AND otl.used = 0 AND otl.expires_at > ?2
+        WHERE otl.token = ?1 AND otl.used = 0 AND otl.purpose = 'family_invite' AND otl.expires_at > ?2
       `).bind(token, Math.floor(Date.now() / 1000)).first();
 
       if (!link) {
@@ -170,8 +170,8 @@ export function registerInviteRoutes(app: Hono<{ Bindings: Env }>) {
       ).run();
 
       await c.env.DB.prepare(
-        'UPDATE users SET current_challenge = NULL, family_number = ?1, surname = ?2 WHERE id = ?3'
-      ).bind((link as any).family_number, (link as any).surname, (user as any).id).run();
+        'UPDATE users SET current_challenge = NULL, family_number = ?1, surname = ?2, default_limit = ?3, is_admin = 0 WHERE id = ?4'
+      ).bind((link as any).family_number, (link as any).surname, (link as any).default_limit ?? 50.0, (user as any).id).run();
 
       await c.env.DB.prepare('UPDATE one_time_links SET used = 1 WHERE token = ?1').bind(token).run();
 
@@ -182,11 +182,12 @@ export function registerInviteRoutes(app: Hono<{ Bindings: Env }>) {
         iat: Math.floor(Date.now() / 1000),
       }, c.env.JWT_SECRET);
 
-      return c.json({
+      const res = c.json({
         success: true,
         user: { id: (user as any).id, username: (user as any).username, family_number: (link as any).family_number, surname: (link as any).surname },
-        token: jwt,
       });
+      res.headers.set('Set-Cookie', `jwt=${jwt}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${60 * 60 * 24 * 7}`);
+      return res;
     } catch (error) {
       console.error('Invite finish error:', error);
       return c.json({ error: 'Failed to complete invite registration', details: error instanceof Error ? error.message : 'Unknown error' }, 500);

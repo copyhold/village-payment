@@ -37,12 +37,15 @@ export function HomePage() {
               </p>
             </Link>
 
-            <div className="block p-6 bg-purple-50 rounded-lg border border-purple-200">
+            <Link
+              to="/dashboard"
+              className="block p-6 bg-purple-50 hover:bg-purple-100 rounded-lg border border-purple-200 transition-colors"
+            >
               <h2 className="text-xl font-semibold text-purple-800 mb-2">Family Dashboard</h2>
               <p className="text-purple-600">
                 Monitor spending and approve requests
               </p>
-            </div>
+            </Link>
           </div>
 
           <div className="mt-8 text-center">

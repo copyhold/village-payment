@@ -39,6 +39,13 @@ export function Navigation() {
               Vendor
             </Link>
 
+            <Link
+              to="/dashboard"
+              className="text-gray-700 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium"
+            >
+              Dashboard
+            </Link>
+
             {user && (
               <div className="text-sm text-gray-500">
                 {user.username}

@@ -1,11 +1,14 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import type { MessageBatch, ScheduledController } from '@cloudflare/workers-types';
 import type { Env } from './env';
 import { registerAuthRoutes } from './routes/auth';
 import { registerFamilyRoutes } from './routes/family';
 import { registerVendorRoutes } from './routes/vendor';
 import { registerInviteRoutes } from './routes/invite';
-import { registerPushRoutes } from './routes/push';
+import { registerApprovalRoutes } from './routes/approvals';
+import { registerDeviceLinkRoutes } from './routes/device-link';
+import { expireTimedOutTransactions } from './services/transactions';
 
 // Define the environment bindings via imported type
 
@@ -44,9 +47,9 @@ export function getRPID(c: any): string {
   return 'localhost';
 }
 
-// Роут для favicon.ico — отдаёт красную PNG 16x16
+// Route for favicon.ico — serves a 16x16 red PNG
 app.get('/favicon.ico', (c) => {
-  // 16x16 PNG, полностью красный
+  // 16x16 solid red PNG
   const pngBase64 =
     'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAQAAAC1+jfqAAAAJ0lEQVR42mNgGAWjYBSMglEwCkb9j4j8D8R8j8R8j8R8j8R8j8R8j8R8AAD8xA5f3p0qAAAAAElFTkSuQmCC';
   const buffer = Uint8Array.from(atob(pngBase64), (ch) => ch.charCodeAt(0));
@@ -65,6 +68,26 @@ registerAuthRoutes(app);
 registerFamilyRoutes(app);
 registerVendorRoutes(app);
 registerInviteRoutes(app);
-registerPushRoutes(app);
+registerApprovalRoutes(app);
+registerDeviceLinkRoutes(app);
 
-export default app;
+export default {
+  fetch: app.fetch,
+
+  async queue(batch: MessageBatch<{ transactionId?: number }>, env: Env): Promise<void> {
+    for (const message of batch.messages) {
+      const txId = message.body?.transactionId;
+      try {
+        await expireTimedOutTransactions(env, txId);
+        message.ack();
+      } catch (err) {
+        console.error('Error processing auto-approval queue message:', err);
+        message.retry();
+      }
+    }
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+    await expireTimedOutTransactions(env);
+  },
+};
