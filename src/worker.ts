@@ -7,6 +7,7 @@ import { registerFamilyRoutes } from './routes/family';
 import { registerVendorRoutes } from './routes/vendor';
 import { registerInviteRoutes } from './routes/invite';
 import { registerNotificationRoutes } from './routes/notifications';
+import { registerDeviceLinkRoutes } from './routes/device-link';
 import { expireTimedOutTransactions } from './services/transactions';
 
 // Define the environment bindings via imported type
@@ -68,6 +69,7 @@ registerFamilyRoutes(app);
 registerVendorRoutes(app);
 registerInviteRoutes(app);
 registerNotificationRoutes(app);
+registerDeviceLinkRoutes(app);
 
 export default {
   fetch: app.fetch,

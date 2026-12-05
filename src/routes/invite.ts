@@ -49,7 +49,7 @@ export function registerInviteRoutes(app: Hono<{ Bindings: Env }>) {
         SELECT otl.*, u.family_number, u.surname 
         FROM one_time_links otl
         JOIN users u ON otl.user_id = u.id
-        WHERE otl.token = ?1 AND otl.used = 0 AND otl.expires_at > ?2
+        WHERE otl.token = ?1 AND otl.used = 0 AND otl.purpose = 'family_invite' AND otl.expires_at > ?2
       `).bind(token, Math.floor(Date.now() / 1000)).first();
 
       if (!link) return c.json({ error: 'Invalid or expired invite link' }, 400);
@@ -73,7 +73,7 @@ export function registerInviteRoutes(app: Hono<{ Bindings: Env }>) {
         SELECT otl.*, u.family_number, u.surname 
         FROM one_time_links otl
         JOIN users u ON otl.user_id = u.id
-        WHERE otl.token = ?1 AND otl.used = 0 AND otl.expires_at > ?2
+        WHERE otl.token = ?1 AND otl.used = 0 AND otl.purpose = 'family_invite' AND otl.expires_at > ?2
       `).bind(token, Math.floor(Date.now() / 1000)).first();
 
       if (!link) {
@@ -131,7 +131,7 @@ export function registerInviteRoutes(app: Hono<{ Bindings: Env }>) {
         SELECT otl.*, u.family_number, u.surname 
         FROM one_time_links otl
         JOIN users u ON otl.user_id = u.id
-        WHERE otl.token = ?1 AND otl.used = 0 AND otl.expires_at > ?2
+        WHERE otl.token = ?1 AND otl.used = 0 AND otl.purpose = 'family_invite' AND otl.expires_at > ?2
       `).bind(token, Math.floor(Date.now() / 1000)).first();
 
       if (!link) {

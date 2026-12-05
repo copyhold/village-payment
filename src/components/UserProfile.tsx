@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../auth-context'
 import { InviteLink } from './InviteLink'
 import { NtfyNotificationSettings } from './NtfyNotificationSettings'
+import { DeviceManagement } from './DeviceManagement'
 
 interface FamilySettings {
   family_number: string | null
@@ -240,6 +241,11 @@ export function UserProfile() {
               </button>
             </form>
           </div>
+        </div>
+
+        {/* Passkey Device Management */}
+        <div className="mt-8">
+          <DeviceManagement />
         </div>
 
         {/* ntfy Approval Notifications */}

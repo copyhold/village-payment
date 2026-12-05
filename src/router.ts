@@ -5,6 +5,7 @@ import { UserPage } from './pages/UserPage'
 import { SellPage } from './pages/SellPage'
 import { InvitePage } from './pages/InvitePage'
 import { FamilyDashboardPage } from './pages/FamilyDashboardPage'
+import { LinkDevicePage } from './pages/LinkDevicePage'
 
 const rootRoute = createRootRoute({
   component: App,
@@ -40,7 +41,13 @@ const dashboardRoute = createRoute({
   component: FamilyDashboardPage,
 })
 
-const routeTree = rootRoute.addChildren([indexRoute, userRoute, sellRoute, inviteRoute, dashboardRoute])
+const linkDeviceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/link-device',
+  component: LinkDevicePage,
+})
+
+const routeTree = rootRoute.addChildren([indexRoute, userRoute, sellRoute, inviteRoute, dashboardRoute, linkDeviceRoute])
 
 export const router = createRouter({ routeTree })
 
