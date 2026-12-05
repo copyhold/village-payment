@@ -30,6 +30,7 @@ export function LinkDevicePage() {
   const [deviceName, setDeviceName] = useState<string>(() => detectDefaultDeviceName());
   const [validating, setValidating] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [alreadySynced, setAlreadySynced] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -98,7 +99,14 @@ export function LinkDevicePage() {
       login(finishData.user);
       navigate({ to: '/user' });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to link device.');
+      const msg = err instanceof Error ? err.message : 'Failed to link device.';
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'InvalidStateError' || /previously registered/i.test(msg)) {
+        setAlreadySynced(true);
+        setError(null);
+      } else {
+        setError(msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -144,6 +152,22 @@ export function LinkDevicePage() {
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
+
+            {alreadySynced && (
+              <div className="p-4 bg-green-50 border border-green-200 rounded-lg text-sm text-green-900 space-y-3">
+                <p>
+                  <strong>Good news!</strong> This browser already has a synced passkey for{' '}
+                  <strong>{username}</strong> (via Google Password Manager or iCloud Keychain). You
+                  don&apos;t need to register it again — just sign in directly!
+                </p>
+                <Link
+                  to="/user"
+                  className="block w-full text-center py-2 px-4 bg-green-600 hover:bg-green-700 text-white rounded-md font-medium"
+                >
+                  Go to Login
+                </Link>
+              </div>
+            )}
 
             {error && (
               <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">

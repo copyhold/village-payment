@@ -26,11 +26,21 @@ self.addEventListener('push', (event) => {
     tag: payload.tag || 'vpcs-notification',
     requireInteraction: Boolean(payload.requireInteraction),
     data: payload.data || {},
-    actions: Array.isArray(payload.actions) ? payload.actions : [],
   };
 
+  if (Array.isArray(payload.actions) && payload.actions.length > 0) {
+    options.actions = payload.actions;
+  }
+
   event.waitUntil(
-    self.registration.showNotification(payload.title || 'VPCS', options)
+    self.registration
+      .showNotification(payload.title || 'VPCS', options)
+      .catch(() =>
+        self.registration.showNotification(payload.title || 'VPCS', {
+          body: payload.body || '',
+          data: payload.data || {},
+        })
+      )
   );
 });
 
