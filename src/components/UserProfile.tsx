@@ -3,6 +3,7 @@ import { useAuth } from '../auth-context'
 import { InviteLink } from './InviteLink'
 import { DeviceManagement } from './DeviceManagement'
 import { FamilyMembers } from './FamilyMembers'
+import { WebPushSettings } from './WebPushSettings'
 
 interface FamilySettings {
   family_number: string | null
@@ -259,6 +260,11 @@ export function UserProfile() {
             refreshKey={membersRefreshKey}
             onPermissionsChanged={fetchFamilySettings}
           />
+        </div>
+
+        {/* Web Push Notifications */}
+        <div className="mt-8">
+          <WebPushSettings />
         </div>
 
         {/* Passkey Device Management */}
