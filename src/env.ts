@@ -4,8 +4,6 @@ export type Env = {
   RP_NAME: string;
   RP_ORIGIN?: string;
   JWT_SECRET: string;
-  NTFY_BASE_URL?: string;
-  NTFY_AUTH_TOKEN?: string;
   FAMILIES_KV?: import('@cloudflare/workers-types').KVNamespace;
   PENDING_KV?: import('@cloudflare/workers-types').KVNamespace;
   VENDORS_KV?: import('@cloudflare/workers-types').KVNamespace;

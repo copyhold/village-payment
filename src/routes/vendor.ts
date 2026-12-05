@@ -1,8 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from '../env';
 import { jwtMiddleware } from '../middleware/jwt';
-import { getOrigin } from '../worker';
-import { sendApprovalNotification } from '../services/ntfy';
 import {
   AUTO_APPROVAL_TIMEOUT_SECONDS,
   expireTimedOutTransactions,
@@ -85,28 +83,12 @@ export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
         }
       }
 
-      let notificationSent = false;
-      try {
-        notificationSent = await sendApprovalNotification(c.env, getOrigin(c), {
-          transactionId,
-          familyNumber: family_number,
-          vendorName: vendorInfo?.username || 'Unknown Vendor',
-          amount,
-          description,
-        });
-      } catch (error) {
-        console.error('Failed to send ntfy notification:', error);
-      }
-
       return c.json({
         success: true,
         transaction_id: transactionId,
-        message: notificationSent
-          ? 'Payment request submitted, awaiting parent approval'
-          : 'Payment request submitted, awaiting parent approval (ntfy delivery failed)',
+        message: 'Payment request submitted, awaiting parent approval',
         requires_approval: true,
         approval_timeout: AUTO_APPROVAL_TIMEOUT_SECONDS,
-        notification_sent: notificationSent,
       });
     }
   });

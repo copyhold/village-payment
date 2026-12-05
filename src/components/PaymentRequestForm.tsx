@@ -13,7 +13,6 @@ interface PendingApproval {
   familyNumber: string
   amount: number
   secondsLeft: number
-  notificationSent: boolean
 }
 
 interface PaymentRequestFormProps {
@@ -151,7 +150,6 @@ export function PaymentRequestForm({ onTransactionUpdated }: PaymentRequestFormP
             familyNumber: submittedFamilyNumber,
             amount: submittedAmount,
             secondsLeft: data.approval_timeout || 300,
-            notificationSent: Boolean(data.notification_sent),
           })
           setMessage({
             type: 'info',
@@ -199,11 +197,9 @@ export function PaymentRequestForm({ onTransactionUpdated }: PaymentRequestFormP
           </div>
           <p className="text-sm">
             Family #{pendingApproval.familyNumber} — <strong>₪{pendingApproval.amount.toFixed(2)}</strong>
-            {!pendingApproval.notificationSent && (
-              <span className="block text-xs text-amber-700 mt-1">
-                Notification could not be delivered via ntfy; parent can still approve on the Family Dashboard.
-              </span>
-            )}
+            <span className="block text-xs text-amber-700 mt-1">
+              Parent can approve or decline from the Family Dashboard.
+            </span>
           </p>
         </div>
       )}

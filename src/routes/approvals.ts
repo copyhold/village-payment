@@ -2,108 +2,10 @@ import { Hono } from 'hono';
 import { verify } from 'hono/jwt';
 import { getCookie } from 'hono/cookie';
 import type { Env } from '../env';
-import { jwtMiddleware } from '../middleware/jwt';
-import {
-  getNtfyBaseUrl,
-  getOrCreateFamilyTopic,
-  regenerateFamilyTopic,
-  sendTestNotification,
-  sendTransactionResultNotification,
-} from '../services/ntfy';
 
-function buildTopicInfo(baseUrl: string, topic: string) {
-  const subscribeUrl = `${baseUrl}/${topic}`;
-  const hostAndPath = baseUrl.replace(/^https?:\/\//, '');
-  const deepLink = `ntfy://${hostAndPath}/${topic}`;
-  return {
-    ntfyBaseUrl: baseUrl,
-    topic,
-    subscribeUrl,
-    deepLink,
-  };
-}
-
-export function registerNotificationRoutes(app: Hono<{ Bindings: Env }>) {
-  // Get (or lazily create) the family's ntfy topic & subscription links
-  app.get('/api/notifications/ntfy', jwtMiddleware, async (c) => {
-    const user = c.get('jwtPayload');
-    const userRow = await c.env.DB.prepare(
-      'SELECT family_number FROM users WHERE id = ?1'
-    )
-      .bind(user.sub)
-      .first<{ family_number: string | null }>();
-
-    if (!userRow?.family_number) {
-      return c.json({
-        configured: false,
-        message: 'Set your family number and surname first to enable notifications.',
-      });
-    }
-
-    const topic = await getOrCreateFamilyTopic(c.env.DB, userRow.family_number);
-    const baseUrl = getNtfyBaseUrl(c.env);
-
-    return c.json({
-      configured: true,
-      family_number: userRow.family_number,
-      ...buildTopicInfo(baseUrl, topic),
-    });
-  });
-
-  // Regenerate the family's ntfy topic (rotates secret topic)
-  app.post('/api/notifications/ntfy/regenerate', jwtMiddleware, async (c) => {
-    const user = c.get('jwtPayload');
-    const userRow = await c.env.DB.prepare(
-      'SELECT family_number FROM users WHERE id = ?1'
-    )
-      .bind(user.sub)
-      .first<{ family_number: string | null }>();
-
-    if (!userRow?.family_number) {
-      return c.json({ error: 'Family number must be configured first' }, 400);
-    }
-
-    const topic = await regenerateFamilyTopic(c.env.DB, userRow.family_number);
-    const baseUrl = getNtfyBaseUrl(c.env);
-
-    return c.json({
-      configured: true,
-      family_number: userRow.family_number,
-      ...buildTopicInfo(baseUrl, topic),
-    });
-  });
-
-  // Send a test notification via ntfy
-  app.post('/api/notifications/test', jwtMiddleware, async (c) => {
-    const user = c.get('jwtPayload');
-    const userRow = await c.env.DB.prepare(
-      'SELECT family_number FROM users WHERE id = ?1'
-    )
-      .bind(user.sub)
-      .first<{ family_number: string | null }>();
-
-    if (!userRow?.family_number) {
-      return c.json({ error: 'Family number must be configured first' }, 400);
-    }
-
-    const result = await sendTestNotification(c.env, userRow.family_number);
-    if (!result.ok) {
-      return c.json(
-        { error: `Failed to send test notification: ${result.error || 'Unknown error'}` },
-        502
-      );
-    }
-
-    return c.json({
-      success: true,
-      message: 'Test notification sent via ntfy!',
-    });
-  });
-
+export function registerApprovalRoutes(app: Hono<{ Bindings: Env }>) {
   // Approve or decline a pending transaction.
-  // Supports BOTH:
-  // 1. Scoped short-lived Bearer JWT from ntfy HTTP action button (no cookies needed)
-  // 2. Logged-in parent session JWT (verifying user belongs to the transaction's family_number)
+  // Supports both a logged-in parent session JWT and future external action tokens.
   app.post('/api/approvals/:transactionId/respond', async (c) => {
     const transactionId = Number(c.req.param('transactionId'));
     if (!Number.isInteger(transactionId) || transactionId <= 0) {
@@ -132,10 +34,9 @@ export function registerNotificationRoutes(app: Hono<{ Bindings: Env }>) {
     }
 
     const transaction = await c.env.DB.prepare(
-      `SELECT t.id, t.family_number, t.amount, t.status, t.vendor_id, u.username as vendor_name
-       FROM transactions t
-       LEFT JOIN users u ON t.vendor_id = u.id
-       WHERE t.id = ?1`
+      `SELECT id, family_number, amount, status
+       FROM transactions
+       WHERE id = ?1`
     )
       .bind(transactionId)
       .first<{
@@ -143,8 +44,6 @@ export function registerNotificationRoutes(app: Hono<{ Bindings: Env }>) {
         family_number: string;
         amount: number;
         status: string;
-        vendor_id: string;
-        vendor_name: string | null;
       }>();
 
     if (!transaction) {
@@ -160,7 +59,7 @@ export function registerNotificationRoutes(app: Hono<{ Bindings: Env }>) {
       ) {
         return c.json({ error: 'Token does not match this transaction' }, 403);
       }
-      responderUserId = 'ntfy-action';
+      responderUserId = 'action-token';
     } else if (payload.sub) {
       const userRow = await c.env.DB.prepare(
         'SELECT family_number FROM users WHERE id = ?1'
@@ -221,14 +120,6 @@ export function registerNotificationRoutes(app: Hono<{ Bindings: Env }>) {
     )
       .bind(now, action, transaction.id)
       .run();
-
-    // Notify all family devices subscribed to the ntfy topic
-    await sendTransactionResultNotification(c.env, {
-      familyNumber: transaction.family_number,
-      amount: transaction.amount,
-      action: action === 'approve' ? 'approved' : 'declined',
-      vendorName: transaction.vendor_name || undefined,
-    });
 
     return c.json({
       success: true,

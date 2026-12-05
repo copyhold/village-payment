@@ -6,7 +6,7 @@ import { registerAuthRoutes } from './routes/auth';
 import { registerFamilyRoutes } from './routes/family';
 import { registerVendorRoutes } from './routes/vendor';
 import { registerInviteRoutes } from './routes/invite';
-import { registerNotificationRoutes } from './routes/notifications';
+import { registerApprovalRoutes } from './routes/approvals';
 import { registerDeviceLinkRoutes } from './routes/device-link';
 import { expireTimedOutTransactions } from './services/transactions';
 
@@ -68,7 +68,7 @@ registerAuthRoutes(app);
 registerFamilyRoutes(app);
 registerVendorRoutes(app);
 registerInviteRoutes(app);
-registerNotificationRoutes(app);
+registerApprovalRoutes(app);
 registerDeviceLinkRoutes(app);
 
 export default {

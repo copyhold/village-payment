@@ -1,5 +1,4 @@
 import type { Env } from '../env';
-import { sendTransactionResultNotification } from './ntfy';
 
 export const AUTO_APPROVAL_TIMEOUT_SECONDS = 300;
 
@@ -65,17 +64,6 @@ export async function expireTimedOutTransactions(
       )
         .bind(now, tx.id)
         .run();
-
-      try {
-        await sendTransactionResultNotification(env, {
-          familyNumber: tx.family_number,
-          amount: Number(tx.amount),
-          action: 'timeout',
-          vendorName: tx.vendor_name || undefined,
-        });
-      } catch (err) {
-        console.error('Failed to send timeout notification:', err);
-      }
     }
   }
 
