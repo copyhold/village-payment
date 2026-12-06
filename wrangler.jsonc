@@ -2,6 +2,12 @@
 	"name": "village-payment-auth",
 	"compatibility_date": "2025-04-03",
 	"main": "./src/worker.ts",
+	"routes": [
+		{
+			"pattern": "village-paygate.novojilov.com",
+			"custom_domain": true
+		}
+	],
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
