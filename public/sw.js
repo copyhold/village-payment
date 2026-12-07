@@ -70,9 +70,9 @@ self.addEventListener('notificationclick', (event) => {
           const result = await res.json().catch(() => ({}));
           if (res.ok) {
             return self.registration.showNotification(
-              action === 'approve' ? 'Purchase Approved' : 'Purchase Declined',
+              action === 'approve' ? 'VPCS: Purchase Approved' : 'VPCS: Purchase Declined',
               {
-                body: result.message || `Purchase ${action}d.`,
+                body: result.message || `Entry ${action}d.`,
                 icon: '/icon-192x192.png',
                 badge: '/badge-72x72.png',
                 tag: `tx-result-${data.transactionId}`,
@@ -82,8 +82,8 @@ self.addEventListener('notificationclick', (event) => {
           throw new Error(result.error || `HTTP ${res.status}`);
         })
         .catch(() =>
-          self.registration.showNotification('Action Failed', {
-            body: 'Could not process your response. Tap to open the Family Dashboard.',
+          self.registration.showNotification('VPCS Family Dashboard', {
+            body: 'Could not submit response from notification. Tap to open dashboard.',
             icon: '/icon-192x192.png',
             badge: '/badge-72x72.png',
             data: { url: '/dashboard' },

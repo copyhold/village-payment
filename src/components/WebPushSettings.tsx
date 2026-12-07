@@ -48,6 +48,10 @@ function detectDeviceName(): string {
   return browser ? `${os} (${browser})` : os;
 }
 
+function isAndroidChromeBrowser(): boolean {
+  return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) && /Chrome\//i.test(navigator.userAgent);
+}
+
 function isIosBrowserNotStandalone(): boolean {
   const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
   const isStandalone =
@@ -255,6 +259,8 @@ export function WebPushSettings() {
   const isThisDeviceSubscribed = Boolean(
     currentEndpoint && subscriptions.some((s) => s.endpoint === currentEndpoint)
   );
+  const showAndroidChromeTip =
+    isAndroidChromeBrowser() || subscriptions.some((s) => /Android/i.test(s.deviceName));
 
   return (
     <div className="bg-white p-6 rounded-lg shadow space-y-4">
@@ -332,6 +338,15 @@ export function WebPushSettings() {
               </button>
             )}
           </div>
+
+          {showAndroidChromeTip && (
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-900">
+              <strong>Android Chrome tip:</strong> If Chrome shows a <em>&ldquo;Possible spam&rdquo;</em>{' '}
+              warning on your first alert, tap <strong>Show notification</strong> and then{' '}
+              <strong>Always allow</strong> once so <strong>Approve / Decline</strong> buttons appear
+              immediately.
+            </div>
+          )}
 
           {subscriptions.length > 0 && (
             <div className="divide-y divide-gray-200 border-t pt-2">

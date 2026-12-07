@@ -154,10 +154,10 @@ export async function sendApprovalPushNotifications(
     params.familyNumber
   );
 
-  const descSuffix = params.description ? ` — ${params.description}` : '';
+  const descSuffix = params.description ? ` (${params.description})` : '';
   const payload: WebPushPayload = {
-    title: `Approval needed: ₪${params.amount.toFixed(2)}`,
-    body: `${params.vendorName}${descSuffix}. Auto-approves in 5 min.`,
+    title: `VPCS: ${params.vendorName}`,
+    body: `Family purchase entry — ₪${params.amount.toFixed(2)}${descSuffix}`,
     icon: '/icon-192x192.png',
     badge: '/badge-72x72.png',
     tag: `tx-approval-${params.transactionId}`,
@@ -216,18 +216,16 @@ export async function sendTransactionResultPush(
     return false;
   }
 
-  const vendorSuffix = params.vendorName ? ` at ${params.vendorName}` : '';
-  const titleMap = {
-    approved: `Approved: ₪${params.amount.toFixed(2)}`,
-    declined: `Declined: ₪${params.amount.toFixed(2)}`,
-    timeout: `Auto-approved (timeout): ₪${params.amount.toFixed(2)}`,
+  const vendorLabel = params.vendorName || 'Village Store';
+  const statusMap = {
+    approved: 'recorded as approved',
+    declined: 'declined',
+    timeout: 'completed automatically',
   };
 
   const payload: WebPushPayload = {
-    title: titleMap[params.action],
-    body: `Purchase of ₪${params.amount.toFixed(2)}${vendorSuffix} was ${
-      params.action === 'timeout' ? 'auto-approved after 5 minutes' : params.action
-    }.`,
+    title: `VPCS: ${vendorLabel}`,
+    body: `Entry for ₪${params.amount.toFixed(2)} ${statusMap[params.action]}.`,
     icon: '/icon-192x192.png',
     badge: '/badge-72x72.png',
     tag: `tx-result-${params.transactionId}`,
@@ -262,9 +260,10 @@ export async function sendTestPush(
     return { sent: 0, total: 0, error: 'No active push subscriptions found for your account' };
   }
 
+  const timeStr = new Date().toISOString().slice(11, 16) + ' UTC';
   const payload: WebPushPayload = {
-    title: 'VPCS Test Notification',
-    body: 'Push notifications are working on this device!',
+    title: 'VPCS Family Dashboard',
+    body: `Device notifications connected (${timeStr}).`,
     icon: '/icon-192x192.png',
     badge: '/badge-72x72.png',
     tag: 'vpcs-test',
@@ -272,7 +271,7 @@ export async function sendTestPush(
   };
 
   const deliveries = await Promise.all(
-    subs.map((sub) => sendWebPushToSubscription(env, sub, payload, 'high'))
+    subs.map((sub) => sendWebPushToSubscription(env, sub, payload, 'normal'))
   );
   const sent = deliveries.filter((d) => d.ok).length;
 
