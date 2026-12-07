@@ -8,6 +8,7 @@ import { registerVendorRoutes } from './routes/vendor';
 import { registerInviteRoutes } from './routes/invite';
 import { registerApprovalRoutes } from './routes/approvals';
 import { registerDeviceLinkRoutes } from './routes/device-link';
+import { registerPushRoutes } from './routes/push';
 import { expireTimedOutTransactions } from './services/transactions';
 
 // Define the environment bindings via imported type
@@ -70,6 +71,7 @@ registerVendorRoutes(app);
 registerInviteRoutes(app);
 registerApprovalRoutes(app);
 registerDeviceLinkRoutes(app);
+registerPushRoutes(app);
 
 export default {
   fetch: app.fetch,

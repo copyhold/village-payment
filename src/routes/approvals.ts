@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { verify } from 'hono/jwt';
 import { getCookie } from 'hono/cookie';
 import type { Env } from '../env';
+import { sendTransactionResultPush } from '../services/web-push';
 
 export function registerApprovalRoutes(app: Hono<{ Bindings: Env }>) {
   // Approve or decline a pending transaction.
@@ -34,9 +35,10 @@ export function registerApprovalRoutes(app: Hono<{ Bindings: Env }>) {
     }
 
     const transaction = await c.env.DB.prepare(
-      `SELECT id, family_number, amount, status
-       FROM transactions
-       WHERE id = ?1`
+      `SELECT t.id, t.family_number, t.amount, t.status, u.username as vendor_name
+       FROM transactions t
+       LEFT JOIN users u ON t.vendor_id = u.id
+       WHERE t.id = ?1`
     )
       .bind(transactionId)
       .first<{
@@ -44,6 +46,7 @@ export function registerApprovalRoutes(app: Hono<{ Bindings: Env }>) {
         family_number: string;
         amount: number;
         status: string;
+        vendor_name: string | null;
       }>();
 
     if (!transaction) {
@@ -120,6 +123,18 @@ export function registerApprovalRoutes(app: Hono<{ Bindings: Env }>) {
     )
       .bind(now, action, transaction.id)
       .run();
+
+    try {
+      await sendTransactionResultPush(c.env, {
+        transactionId: transaction.id,
+        familyNumber: transaction.family_number,
+        amount: Number(transaction.amount),
+        action: action === 'approve' ? 'approved' : 'declined',
+        vendorName: transaction.vendor_name || undefined,
+      });
+    } catch (err) {
+      console.error('Failed to send Web Push result notification:', err);
+    }
 
     return c.json({
       success: true,

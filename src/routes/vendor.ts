@@ -5,6 +5,7 @@ import {
   AUTO_APPROVAL_TIMEOUT_SECONDS,
   expireTimedOutTransactions,
 } from '../services/transactions';
+import { sendApprovalPushNotifications } from '../services/web-push';
 
 export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
 
@@ -83,12 +84,26 @@ export function registerVendorRoutes(app: Hono<{ Bindings: Env }>) {
         }
       }
 
+      let notificationSent = false;
+      try {
+        notificationSent = await sendApprovalPushNotifications(c.env, {
+          transactionId,
+          familyNumber: family_number,
+          vendorName: vendorInfo?.username || 'Unknown Vendor',
+          amount,
+          description,
+        });
+      } catch (err) {
+        console.error('Failed to send Web Push approval notification:', err);
+      }
+
       return c.json({
         success: true,
         transaction_id: transactionId,
         message: 'Payment request submitted, awaiting parent approval',
         requires_approval: true,
         approval_timeout: AUTO_APPROVAL_TIMEOUT_SECONDS,
+        notification_sent: notificationSent,
       });
     }
   });

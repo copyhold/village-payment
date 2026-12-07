@@ -1,4 +1,5 @@
 import type { Env } from '../env';
+import { sendTransactionResultPush } from './web-push';
 
 export const AUTO_APPROVAL_TIMEOUT_SECONDS = 300;
 
@@ -64,6 +65,18 @@ export async function expireTimedOutTransactions(
       )
         .bind(now, tx.id)
         .run();
+
+      try {
+        await sendTransactionResultPush(env, {
+          transactionId: tx.id,
+          familyNumber: tx.family_number,
+          amount: Number(tx.amount),
+          action: 'timeout',
+          vendorName: tx.vendor_name || undefined,
+        });
+      } catch (err) {
+        console.error('Failed to send Web Push timeout notification:', err);
+      }
     }
   }
 

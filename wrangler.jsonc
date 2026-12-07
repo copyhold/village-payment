@@ -2,6 +2,12 @@
 	"name": "village-payment-auth",
 	"compatibility_date": "2025-04-03",
 	"main": "./src/worker.ts",
+	"routes": [
+		{
+			"pattern": "village-paygate.novojilov.com",
+			"custom_domain": true
+		}
+	],
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
@@ -21,7 +27,9 @@
 		]
 	},
 	"vars": {
-		"RP_NAME": "Village Payment Auth"
+		"RP_NAME": "Village Payment Auth",
+		"VAPID_PUBLIC_KEY": "BAUjBNqb2-We6-j_nBXN0a7t0ndRxI4w9H4ohWkuIDFiAnxXFPw4CDEoRC3Aee2ZdgsgxlPw7TMKm2cKTU7Vbkk",
+		"VAPID_SUBJECT": "mailto:admin@novojilov.com"
 	},
   "d1_databases": [
     {
