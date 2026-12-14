@@ -5,9 +5,33 @@ export interface ValidationResult {
   error?: string;
 }
 
+function isMissingField(value: unknown): boolean {
+  return value === undefined || value === null || value === '';
+}
+
+function isValidPersonName(name: string): boolean {
+  return /^(?=.*[a-zA-Z])[a-zA-Z\s\-']+$/s.test(name);
+}
+
+function parseDecimalAmount(raw: unknown): number {
+  if (typeof raw === 'number') {
+    return raw;
+  }
+  if (typeof raw === 'string' && /^\s*[+-]?(?:\d+(?:\.\d+)?|\.\d+)\s*$/.test(raw)) {
+    return Number(raw);
+  }
+  return Number.NaN;
+}
+
 export function validatePurchaseRequest(request: PurchaseRequest): ValidationResult {
   // Check required fields
-  if (!request.number || !request.surname || !request.amount || !request.vendorId) {
+  if (
+    !request ||
+    isMissingField(request.number) ||
+    isMissingField(request.surname) ||
+    isMissingField(request.amount) ||
+    isMissingField(request.vendorId)
+  ) {
     return {
       isValid: false,
       error: 'Missing required fields: number, surname, amount, vendorId'
@@ -15,15 +39,15 @@ export function validatePurchaseRequest(request: PurchaseRequest): ValidationRes
   }
 
   // Validate number format (should be digits only)
-  if (!/^\d+$/.test(request.number)) {
+  if (typeof request.number !== 'string' || !/^\d+$/.test(request.number)) {
     return {
       isValid: false,
       error: 'Number must contain only digits'
     };
   }
 
-  // Validate surname (letters, spaces, hyphens only)
-  if (!/^[a-zA-Z\s\-']+$/.test(request.surname)) {
+  // Validate surname (letters, spaces, hyphens, apostrophes; at least one letter)
+  if (typeof request.surname !== 'string' || !isValidPersonName(request.surname)) {
     return {
       isValid: false,
       error: 'Surname contains invalid characters'
@@ -31,8 +55,8 @@ export function validatePurchaseRequest(request: PurchaseRequest): ValidationRes
   }
 
   // Validate amount (positive number, reasonable limits)
-  const amount = parseFloat(request.amount.toString());
-  if (isNaN(amount) || amount <= 0) {
+  const amount = parseDecimalAmount(request.amount);
+  if (Number.isNaN(amount) || amount <= 0) {
     return {
       isValid: false,
       error: 'Amount must be a positive number'
@@ -47,7 +71,7 @@ export function validatePurchaseRequest(request: PurchaseRequest): ValidationRes
   }
 
   // Validate vendor ID format
-  if (!/^[a-zA-Z0-9_-]+$/.test(request.vendorId)) {
+  if (typeof request.vendorId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(request.vendorId)) {
     return {
       isValid: false,
       error: 'Invalid vendor ID format'
@@ -55,7 +79,11 @@ export function validatePurchaseRequest(request: PurchaseRequest): ValidationRes
   }
 
   // Validate optional child name
-  if (request.childName && !/^[a-zA-Z\s\-']+$/.test(request.childName)) {
+  if (
+    request.childName !== undefined &&
+    request.childName !== '' &&
+    (typeof request.childName !== 'string' || !isValidPersonName(request.childName))
+  ) {
     return {
       isValid: false,
       error: 'Child name contains invalid characters'
@@ -63,7 +91,10 @@ export function validatePurchaseRequest(request: PurchaseRequest): ValidationRes
   }
 
   // Validate optional description length
-  if (request.description && request.description.length > 200) {
+  if (
+    request.description !== undefined &&
+    (typeof request.description !== 'string' || request.description.length > 200)
+  ) {
     return {
       isValid: false,
       error: 'Description too long (maximum 200 characters)'
@@ -264,8 +295,8 @@ export function escapeHtml(unsafe: string): string {
 }
 
 export function isValidAmount(amount: any, maxAmount: number = 1000): boolean {
-  const numAmount = parseFloat(amount);
-  return !isNaN(numAmount) && numAmount > 0 && numAmount <= maxAmount;
+  const numAmount = parseDecimalAmount(amount);
+  return numAmount > 0 && numAmount <= maxAmount;
 }
 
 export function normalizePhoneNumber(phone: string): string {
