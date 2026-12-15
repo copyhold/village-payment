@@ -7,7 +7,8 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "npm run build && vite preview",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "cli": "node scripts/cli/index.ts"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "^2.0.0",
